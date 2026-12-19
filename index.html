@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>附近巴士／小巴及步行路線 | The ANGLE</title>
+<meta name="theme-color" content="#0A0203">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --ink:#0F172A; --ink2:#475569; --ink3:#64748B;
+    --line:#E2E8F0; --card:#FFFFFF; --bg:#F1F5F9;
+    --accent:#EC1D24; --accent-dark:#B91C1C; --accent-soft:#FEF2F2;
+    --kmb:#DC2626; --ctb:#D97706; --gmb:#059669; --mtr:#0284C7; --pti:#4F46E5;
+    --ok:#0F766E; --ok-soft:#ECFDF5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:"PingFang HK","Microsoft JhengHei","Noto Sans TC",-apple-system,sans-serif;
+    color:var(--ink); background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  /* 頂部品牌列 */
+  .topbar{background:#0A0203;color:#FFFFFF;position:sticky;top:0;z-index:500;box-shadow:0 4px 16px rgba(10,2,3,.22)}
+  .topbar-inner{max-width:1380px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo-badge{background:#FFFFFF;color:#0A0203;font-weight:900;font-size:15px;letter-spacing:.03em;padding:4px 12px 4px 9px;clip-path:polygon(0 0,100% 0,92% 100%,0 100%);display:inline-flex;align-items:center;gap:5px}
+  .logo-badge img{height:22px;width:auto;display:block}
+  .brand-title{font-size:16px;font-weight:800;letter-spacing:.02em;line-height:1.2}
+  .brand-sub{font-size:11px;color:#CBD5E1;margin-top:1px}
+  .top-meta{font-size:11px;color:#CBD5E1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .live-pill{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:3px 9px;border-radius:99px;color:#F8FAFC;font-weight:600}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 6px #22C55E}
+
+  /* 主容器 */
+  .wrap{max-width:1380px;margin:0 auto;padding:14px 16px 32px}
+
+  /* 搜尋及篩選卡片 */
+  .search-card{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.06),0 6px 20px rgba(15,23,42,.05);margin-bottom:14px;border:1px solid var(--line)}
+  .search-row{display:flex;gap:8px;align-items:center}
+  .search-box-wrap{position:relative;flex:1;min-width:0}
+  .search-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:16px;pointer-events:none}
+  .search-input{
+    width:100%;height:44px;padding:0 38px 0 40px;font-size:15px;font-family:inherit;font-weight:600;
+    color:var(--ink);background:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:12px;outline:none;transition:all .15s;
+  }
+  .search-input:focus{border-color:var(--accent);background:#FFFFFF;box-shadow:0 0 0 3px rgba(236,29,36,.12)}
+  .search-input::placeholder{color:#94A3B8;font-weight:500}
+  .search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:none;border-radius:50%;background:#E2E8F0;color:#475569;font-size:13px;cursor:pointer;display:none;align-items:center;justify-content:center}
+  .search-clear.show{display:inline-flex}
+  .search-clear:hover{background:#CBD5E1;color:#0F172A}
+
+  .chips-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .chips-lbl{font-size:11.5px;font-weight:700;color:var(--ink3);margin-right:2px}
+  .chip{
+    cursor:pointer;border:1px solid var(--line);background:#F8FAFC;color:var(--ink2);
+    font-family:inherit;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;transition:all .14s;
+  }
+  .chip:hover{background:#FFFFFF;border-color:#94A3B8;color:var(--ink)}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+
+  .tabs-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .op-tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .op-tab{
+    cursor:pointer;border:1.5px solid var(--line);background:#FFFFFF;color:var(--ink2);
+    font-family:inherit;font-size:12.5px;font-weight:800;padding:5px 12px;border-radius:10px;transition:all .14s;
+    display:inline-flex;align-items:center;gap:5px;
+  }
+  .op-tab:hover{border-color:#94A3B8;color:var(--ink)}
+  .op-tab.active{background:#0F172A;border-color:#0F172A;color:#FFFFFF}
+  .op-tab .cnt{font-size:11px;font-weight:700;opacity:.78;background:rgba(15,23,42,.08);padding:0 5px;border-radius:99px}
+  .op-tab.active .cnt{background:rgba(255,255,255,.2)}
+  .result-summary{font-size:12px;font-weight:700;color:var(--ink2)}
+
+  /* 雙欄佈局 */
+  .main-grid{display:grid;grid-template-columns:minmax(320px,420px) minmax(0,1fr);gap:14px;align-items:start}
+
+  /* 左欄清單 */
+  .list-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.06);display:flex;flex-direction:column;max-height:calc(100vh - 180px)}
+  .list-head{padding:10px 14px;border-bottom:1px solid var(--line);background:#F8FAFC;font-size:12px;font-weight:800;color:var(--ink2);display:flex;align-items:center;justify-content:space-between}
+  .list-scroll{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:7px;flex:1}
+  .route-card{
+    cursor:pointer;display:flex;align-items:stretch;gap:10px;padding:10px 11px;border-radius:12px;
+    border:1.5px solid var(--line);background:#FFFFFF;transition:all .14s;text-align:left;width:100%;font-family:inherit;color:inherit;
+  }
+  .route-card:hover{border-color:#94A3B8;background:#F8FAFC}
+  .route-card.active{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 4px 12px rgba(236,29,36,.12)}
+  .rt-badge{
+    min-width:68px;padding:6px 6px;border-radius:10px;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;text-align:center;
+  }
+  .rt-badge.op-KMB{background:var(--kmb)}
+  .rt-badge.op-CTB{background:var(--ctb)}
+  .rt-badge.op-GMB{background:var(--gmb)}
+  .rt-badge.op-MTR{background:var(--mtr)}
+  .rt-badge.op-PTI{background:var(--pti)}
+  .rt-op{font-size:9.5px;font-weight:700;opacity:.92;letter-spacing:.03em;margin-bottom:1px}
+  .rt-num{font-size:18px;font-weight:900;line-height:1.05;letter-spacing:-.02em;word-break:break-word}
+  .rt-num.small-txt{font-size:12px;line-height:1.2}
+  .rt-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;justify-content:center}
+  .rt-dest{font-size:14px;font-weight:800;color:var(--ink);line-height:1.25}
+  .rt-hit{font-size:11px;font-weight:700;color:#B45309;background:#FEF3C7;border:1px solid #FDE68A;padding:1px 6px;border-radius:5px;display:inline-block;width:fit-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rt-stop{font-size:12px;color:var(--ink2);line-height:1.3;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .rt-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:1px}
+  .dist-pill{font-size:11px;font-weight:700;color:#0F172A;background:#E2E8F0;padding:1px 7px;border-radius:99px}
+  .route-card.active .dist-pill{background:#FECACA;color:#7F1D1D}
+  .more-btn{cursor:pointer;margin:4px 0;padding:9px;border-radius:10px;border:1.5px dashed #CBD5E1;background:#F8FAFC;color:var(--ink2);font-family:inherit;font-size:12.5px;font-weight:800}
+  .more-btn:hover{border-color:#64748B;color:var(--ink);background:#FFFFFF}
+  .empty-state{padding:36px 16px;text-align:center;color:var(--ink3);font-size:13.5px;line-height:1.6}
+
+  /* 右欄地圖與詳情 */
+  .detail-panel{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.05);position:sticky;top:68px}
+  .map-head{padding:11px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#F8FAFC}
+  .map-title{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+  .sel-badge{font-size:12px;font-weight:900;color:#FFFFFF;padding:2px 9px;border-radius:7px;background:var(--ink)}
+  .sel-badge.op-KMB{background:var(--kmb)}.sel-badge.op-CTB{background:var(--ctb)}.sel-badge.op-GMB{background:var(--gmb)}.sel-badge.op-MTR{background:var(--mtr)}.sel-badge.op-PTI{background:var(--pti)}
+  .sel-name{font-size:14.5px;font-weight:800;color:var(--ink)}
+  .map-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .mini-btn{cursor:pointer;border:1px solid #CBD5E1;background:#FFFFFF;color:var(--ink2);font-family:inherit;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:8px;transition:all .14s}
+  .mini-btn:hover{border-color:#64748B;color:var(--ink)}
+  .mini-btn.active{background:#0F172A;border-color:#0F172A;color:#FFFFFF}
+
+  #map{width:100%;height:340px;background:#E2E8F0;z-index:1}
+
+  .detail-body{padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+
+  /* 動作按鈕列 */
+  .actions-row{display:flex;gap:8px;flex-wrap:wrap}
+  .act-btn{
+    cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    padding:9px 12px;border-radius:10px;font-family:inherit;font-size:13px;font-weight:800;transition:all .14s;
+    border:1.5px solid var(--line);background:#FFFFFF;color:var(--ink);flex:1 1 auto;white-space:nowrap;
+  }
+  .act-btn:hover{border-color:#64748B;background:#F8FAFC}
+  .act-btn.primary{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+  .act-btn.primary:hover{background:var(--accent-dark)}
+  .act-btn.dark{background:#0F172A;border-color:#0F172A;color:#FFFFFF}
+  .act-btn.dark:hover{background:#1E293B}
+
+  /* 資訊區塊 */
+  .info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .box{background:#F8FAFC;border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .box-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:800;color:var(--ink);margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  .box-hd>span:first-child{white-space:nowrap}
+  .eta-list{display:flex;flex-direction:column;gap:6px}
+  .eta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:#FFFFFF;border:1px solid var(--line)}
+  .eta-min{font-size:15px;font-weight:900;color:var(--ok)}
+  .eta-min.soon{color:var(--accent)}
+  .eta-time{font-size:12px;font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}
+  .eta-rmk{font-size:11px;color:var(--ink3);margin-top:1px}
+  .eta-note{font-size:12px;color:var(--ink3);line-height:1.5;padding:4px 0}
+
+  .walk-summary{font-size:12.5px;font-weight:800;color:#1D4ED8;background:#EFF6FF;border:1px solid #BFDBFE;padding:5px 9px;border-radius:8px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .walk-steps{list-style:none;display:flex;flex-direction:column;gap:5px;max-height:185px;overflow-y:auto}
+  .walk-steps li{font-size:12.5px;line-height:1.4;color:var(--ink);display:flex;gap:7px;align-items:flex-start}
+  .step-num{flex-shrink:0;width:19px;height:19px;border-radius:50%;background:#0F172A;color:#FFFFFF;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+
+  /* 沿途停站摺疊欄 */
+  .stops-det{background:#F8FAFC;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .stops-det summary{cursor:pointer;padding:10px 13px;font-size:12.5px;font-weight:800;color:var(--ink);list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none}
+  .stops-det summary::-webkit-details-marker{display:none}
+  .stops-det[open] summary{border-bottom:1px solid var(--line)}
+  .stops-chain{padding:10px 13px;display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow-y:auto}
+  .sc-item{font-size:11.5px;font-weight:600;color:var(--ink2);background:#FFFFFF;border:1px solid var(--line);padding:3px 8px;border-radius:99px}
+  .sc-item.hit{background:#FEF3C7;border-color:#F59E0B;color:#92400E;font-weight:800}
+
+  .foot{text-align:center;font-size:11.5px;color:var(--ink3);margin-top:16px;line-height:1.6}
+
+  /* QR 彈窗 */
+  .modal-backdrop{display:none;position:fixed;inset:0;z-index:900;background:rgba(15,23,42,.68);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px}
+  .modal-backdrop.open{display:flex}
+  .modal{background:#FFFFFF;border-radius:20px;max-width:360px;width:100%;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .modal-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#F8FAFC}
+  .modal-head h3{font-size:15px;font-weight:800}
+  .modal-close{cursor:pointer;border:none;background:none;font-size:20px;color:var(--ink2);padding:0 4px}
+  .modal-body{padding:20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+  #qrBox{padding:12px;background:#FFFFFF;border:2px solid var(--line);border-radius:14px;display:inline-flex}
+  .qr-cap{font-size:13px;font-weight:700;color:var(--ink);line-height:1.45}
+  .qr-sub{font-size:11.5px;color:var(--ink3);line-height:1.4}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(18px);opacity:0;pointer-events:none;z-index:950;background:#0F172A;color:#FFFFFF;padding:9px 16px;border-radius:99px;font-size:13px;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.3);transition:all .2s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* 地圖標記 */
+  .pin-origin{width:max-content;background:#EC1D24;color:#FFFFFF;font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;border:2px solid #FFFFFF;box-shadow:0 3px 10px rgba(236,29,36,.45);white-space:nowrap}
+  .pin-stop{width:max-content;color:#FFFFFF;font-size:11px;font-weight:900;padding:3px 8px;border-radius:99px;border:2px solid #FFFFFF;box-shadow:0 3px 10px rgba(15,23,42,.38);white-space:nowrap}
+  .pin-stop.op-KMB{background:var(--kmb)}.pin-stop.op-CTB{background:var(--ctb)}.pin-stop.op-GMB{background:var(--gmb)}.pin-stop.op-MTR{background:var(--mtr)}.pin-stop.op-PTI{background:var(--pti)}
+
+  @media (max-width:960px){
+    .main-grid{grid-template-columns:1fr}
+    .list-panel{max-height:380px}
+    .detail-panel{position:static}
+    .info-grid{grid-template-columns:1fr}
+    #map{height:290px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="topbar-inner">
+  <div class="brand">
+    <div class="logo-badge"><img src="https://www.theangle.com.hk/images/logo.svg" alt="The ANGLE" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span style="display:none">The ANGLE</span></div>
+    <div>
+      <div class="brand-title">附近巴士／小巴及步行路線</div>
+      <div class="brand-sub">起點：巧明街 98 號 The ANGLE 正門 · 官方實時到站及地政總署地圖</div>
+    </div>
+  </div>
+  <div class="top-meta">
+    <span class="live-pill"><span class="live-dot"></span>每 30 秒自動更新到站</span>
+    <span id="dataStats">—</span>
+  </div>
+</div></div>
+
+<div class="wrap">
+  <div class="search-card">
+    <div class="search-row">
+      <div class="search-box-wrap">
+        <span class="search-ico">🔍</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="輸入目的地（如：機場、旺角、銅鑼灣）或路線號碼（如：A22、268C、50）…" oninput="onSearchInput(this.value)">
+        <button type="button" id="searchClear" class="search-clear" title="清除" onclick="setQuery('')">✕</button>
+      </div>
+    </div>
+
+    <div class="chips-row" id="hotChips">
+      <span class="chips-lbl">熱門目的地：</span>
+    </div>
+
+    <div class="tabs-row">
+      <div class="op-tabs" id="opTabs"></div>
+      <div class="result-summary" id="resultSummary">載入中…</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="list-panel">
+      <div class="list-head">
+        <span>附近上車路線與港鐵出口（按命中度及距離排序）</span>
+        <span id="listCountLbl">0</span>
+      </div>
+      <div class="list-scroll" id="routeList"></div>
+    </div>
+
+    <div class="detail-panel" id="detailPanel">
+      <div class="map-head">
+        <div class="map-title" id="mapTitle">
+          <span class="sel-badge">起點</span>
+          <span class="sel-name">請於左欄點選路線或港鐵出口</span>
+        </div>
+        <div class="map-tools">
+          <button type="button" class="mini-btn" id="allStopsBtn" onclick="toggleAllStops()">顯示全部車站</button>
+          <button type="button" class="mini-btn" onclick="resetMapView()">置中起點</button>
+        </div>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="detail-body">
+        <div class="actions-row" id="actionsRow" style="display:none">
+          <a class="act-btn primary" id="gmapsBtn" href="#" target="_blank" rel="noopener noreferrer">🗺️ Google Maps 步行導航 ↗</a>
+          <button type="button" class="act-btn dark" onclick="openQrModal()">📱 客人掃碼帶路（QR）</button>
+          <button type="button" class="act-btn" onclick="copyGuideText()">📋 複製文字指引</button>
+        </div>
+
+        <div class="info-grid">
+          <div class="box">
+            <div class="box-hd">
+              <span>⏱️ 實時到站時間（官方）</span>
+              <button type="button" class="mini-btn" id="etaRefreshBtn" onclick="refreshEta(true)">🔄 更新</button>
+            </div>
+            <div id="etaBox"><div class="eta-note">請先點選左欄路線查看下一班車預計到站時間。</div></div>
+          </div>
+
+          <div class="box">
+            <div class="box-hd">
+              <span>🚶 由 The ANGLE 門口步行指引</span>
+              <span id="walkDistLbl" style="font-size:11.5px;color:var(--ink3)">—</span>
+            </div>
+            <div id="walkBox"><div class="eta-note">點選任一車站後，將自動規劃由巧明街 98 號正門行過去的路線。</div></div>
+          </div>
+        </div>
+
+        <details class="stops-det" id="downStopsDet" style="display:none">
+          <summary><span id="downStopsTitle">沿途停站</span><span>▸</span></summary>
+          <div class="stops-chain" id="downStopsList"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot" id="footerInfo">
+    數據來源：九巴（data.etabus.gov.hk）、城巴（rt.data.gov.hk）、專線小巴（data.etagmb.gov.hk）、香港地政總署地圖（mapapi.hkmapservice.gov.hk）及 OpenStreetMap 步行路線。<br>
+    步行時間以每分鐘約 75 米估算，實際路程及交通安排請以現場指示為準。
+  </div>
+</div>
+
+<div class="modal-backdrop" id="qrModal" onclick="if(event.target===this)closeQrModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>客人手機掃碼步行帶路</h3>
+      <button type="button" class="modal-close" onclick="closeQrModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="qrBox"></div>
+      <div class="qr-cap" id="qrCap"></div>
+      <div class="qr-sub">請客人用手機相機掃描二維碼，即自動打開 Google Maps 由 The ANGLE 門口導航至該車站。</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="transit-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+  var DATA = window.TRANSIT_DATA;
+  if (!DATA) {
+    document.getElementById('routeList').innerHTML = '<div class="empty-state">找不到 <code>transit-data.js</code> 資料檔，請先執行 <code>build_data.py</code>。</div>';
+    return;
+  }
+
+  var ORIGIN = DATA.origin;
+  var NAMES = DATA.names || [];
+  var STOPS = DATA.stops || {};
+  var ALL_ITEMS = [];
+
+  var OP_LABEL = { KMB:'九巴', CTB:'城巴', GMB:'小巴', MTR:'港鐵', PTI:'交匯處' };
+  var OP_EMOJI = { KMB:'🚌', CTB:'🚌', GMB:'🚐', MTR:'🚇', PTI:'🚏' };
+
+  // 建立統一查詢清單
+  (DATA.routes || []).forEach(function(r, idx){
+    var st = STOPS[r.stopKey];
+    if (!st) return;
+    ALL_ITEMS.push({
+      uid: 'R' + idx,
+      op: r.op,
+      route: r.route,
+      bound: r.bound || '',
+      serviceType: r.serviceType || '1',
+      region: r.region || '',
+      routeId: r.routeId || '',
+      routeSeq: r.routeSeq || '',
+      stopSeq: r.stopSeq || '',
+      stopKey: r.stopKey,
+      stopId: r.stopId,
+      stopNameTc: st.nameTc,
+      stopNameEn: st.nameEn,
+      lat: st.lat,
+      lon: st.lon,
+      dist: r.dist,
+      origTc: r.origTc || '',
+      destTc: r.destTc || '',
+      origEn: r.origEn || '',
+      destEn: r.destEn || '',
+      note: r.note || '',
+      down: r.down || [],
+      isTransit: true
+    });
+  });
+  (DATA.mtrExits || []).forEach(function(m, idx){
+    ALL_ITEMS.push({
+      uid: 'M' + idx,
+      op: m.op,
+      route: m.route,
+      stopKey: m.id,
+      stopId: m.id,
+      stopNameTc: m.nameTc,
+      stopNameEn: m.nameEn,
+      lat: m.lat,
+      lon: m.lon,
+      dist: m.dist,
+      origTc: ORIGIN.nameTc,
+      destTc: m.destTc,
+      origEn: ORIGIN.nameEn,
+      destEn: m.destEn,
+      note: '',
+      down: [],
+      isTransit: false
+    });
+  });
+
+  // 簡繁及常見別名轉換
+  var ALIAS_MAP = {
+    '機塲':'機場','airport':'機場','hkg':'機場',
+    '将軍澳':'將軍澳','tko':'將軍澳',
+    '尖咀':'尖沙咀','tst':'尖沙咀',
+    'mk':'旺角','mong kok':'旺角','mongkok':'旺角',
+    'cwb':'銅鑼灣','銅羅灣':'銅鑼灣',
+    'central':'中環',
+    '西九':'西九龍','west kowloon':'西九龍',
+    '红磡':'紅磡','hung hom':'紅磡',
+    '湾仔':'灣仔','wan chai':'灣仔',
+    '观塘':'觀塘','kwun tong':'觀塘',
+    '沙田':'沙田','sha tin':'沙田',
+    '大埔':'大埔','tai po':'大埔',
+    '屯門':'屯門','tuen mun':'屯門',
+    '元朗':'元朗','yuen long':'元朗',
+    '荃灣':'荃灣','tsuen wan':'荃灣',
+    '香港仔':'香港仔','aberdeen':'香港仔',
+    '啟德':'啟德','kai tak':'啟德',
+    '鑽石山':'鑽石山','diamond hill':'鑽石山',
+    '迪士尼':'迪士尼','disneyland':'迪士尼'
+  };
+  var HOT_DESTS = [
+    { label:'✈️ 機場', q:'機場' },
+    { label:'旺角', q:'旺角' },
+    { label:'尖沙咀', q:'尖沙咀' },
+    { label:'銅鑼灣', q:'銅鑼灣' },
+    { label:'中環', q:'中環' },
+    { label:'將軍澳', q:'將軍澳' },
+    { label:'沙田', q:'沙田' },
+    { label:'屯門', q:'屯門' },
+    { label:'元朗', q:'元朗' },
+    { label:'荃灣', q:'荃灣' },
+    { label:'紅磡', q:'紅磡' },
+    { label:'西九龍', q:'西九龍' }
+  ];
+
+  var curQuery = '';
+  var curOp = 'ALL';
+  var curLimit = 60;
+  var curSelected = null;
+  var curFiltered = [];
+  var curWalkInfo = null;
+  var curEtas = [];
+  var showAllStops = false;
+  var etaTimer = null;
+  var toastTimer = null;
+
+  function esc(s){
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function normQ(raw){
+    var s = String(raw || '').trim().toLowerCase();
+    Object.keys(ALIAS_MAP).forEach(function(k){
+      if (s === k) s = ALIAS_MAP[k].toLowerCase();
+      else if (k.length >= 2 && !/^[a-z]+$/.test(k)) s = s.replace(new RegExp(k, 'g'), ALIAS_MAP[k].toLowerCase());
+    });
+    return s;
+  }
+  function estMins(distM){ return Math.max(1, Math.round((distM || 0) / 75)); }
+  function haversineM(lat1, lon1, lat2, lon2){
+    var R=6371000, p1=lat1*Math.PI/180, p2=lat2*Math.PI/180;
+    var dp=(lat2-lat1)*Math.PI/180, dl=(lon2-lon1)*Math.PI/180;
+    var a=Math.sin(dp/2)*Math.sin(dp/2)+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)*Math.sin(dl/2);
+    return Math.round(2*R*Math.asin(Math.sqrt(a)));
+  }
+  function showToast(msg){
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.className = 'toast'; }, 2400);
+  }
+
+  // 顯示統計
+  var stObj = DATA.stats || {};
+  document.getElementById('dataStats').textContent =
+    '已收錄 ' + (stObj.totalRoutes || 0) + ' 條巴士／小巴路線（九巴 ' + (stObj.kmbRoutes || 0) + ' · 城巴 ' + (stObj.ctbRoutes || 0) + ' · 小巴 ' + (stObj.gmbRoutes || 0) + '）· 更新 ' + (DATA.generatedAt || '');
+
+  // 初始化地圖（香港地政總署官方底圖 + 繁體中文標籤）
+  var map = L.map('map', { zoomControl: true }).setView([ORIGIN.lat, ORIGIN.lon], 17);
+  L.tileLayer('https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/basemap/WGS84/{z}/{x}/{y}.png', {
+    maxZoom: 20, minZoom: 13,
+    attribution: '© 地政總署 LandsD'
+  }).addTo(map);
+  L.tileLayer('https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/WGS84/{z}/{x}/{y}.png', {
+    maxZoom: 20, minZoom: 13
+  }).addTo(map);
+
+  var originIcon = L.divIcon({
+    className: '',
+    html: '<div class="pin-origin">📍 The ANGLE 正門</div>',
+    iconSize: [148, 26],
+    iconAnchor: [74, 13]
+  });
+  L.marker([ORIGIN.lat, ORIGIN.lon], { icon: originIcon, zIndexOffset: 800 }).addTo(map);
+
+  var routeLayer = L.layerGroup().addTo(map);
+  var allStopsLayer = L.layerGroup();
+
+  function buildAllStopsLayer(){
+    allStopsLayer.clearLayers();
+    var seen = {};
+    ALL_ITEMS.forEach(function(it){
+      var key = it.stopKey;
+      if (seen[key]) return;
+      seen[key] = true;
+      var col = it.op==='KMB'?'#DC2626':it.op==='CTB'?'#D97706':it.op==='GMB'?'#059669':it.op==='MTR'?'#0284C7':'#4F46E5';
+      var mk = L.circleMarker([it.lat, it.lon], {
+        radius: 6, color: '#FFFFFF', weight: 2, fillColor: col, fillOpacity: 0.92
+      }).bindTooltip(OP_LABEL[it.op] + ' · ' + it.stopNameTc + '（約 ' + it.dist + 'm）', { direction: 'top' });
+      mk.on('click', function(){
+        var match = ALL_ITEMS.find(function(x){ return x.stopKey === key; });
+        if (match) selectItem(match.uid, false);
+      });
+      mk.addTo(allStopsLayer);
+    });
+  }
+  buildAllStopsLayer();
+
+  window.toggleAllStops = function(){
+    showAllStops = !showAllStops;
+    var btn = document.getElementById('allStopsBtn');
+    btn.classList.toggle('active', showAllStops);
+    btn.textContent = showAllStops ? '隱藏其他車站' : '顯示全部車站';
+    if (showAllStops) allStopsLayer.addTo(map);
+    else map.removeLayer(allStopsLayer);
+  };
+  window.resetMapView = function(){
+    if (curSelected) {
+      map.fitBounds([[ORIGIN.lat, ORIGIN.lon], [curSelected.lat, curSelected.lon]], { padding: [52, 52], maxZoom: 18 });
+    } else {
+      map.setView([ORIGIN.lat, ORIGIN.lon], 17);
+    }
+  };
+
+  // 渲染熱門目的地標籤
+  function renderHotChips(){
+    var box = document.getElementById('hotChips');
+    var html = '<span class="chips-lbl">熱門目的地：</span>';
+    var nq = normQ(curQuery);
+    HOT_DESTS.forEach(function(h){
+      var act = nq && nq === normQ(h.q);
+      html += '<button type="button" class="chip' + (act ? ' active' : '') + '" onclick="setQuery(\'' + esc(act ? '' : h.q) + '\')">' + esc(h.label) + '</button>';
+    });
+    box.innerHTML = html;
+  }
+
+  // 計算匹配分數
+  function matchItem(it, nq){
+    if (!nq) return { score: 0, hitStop: '' };
+    var rLow = (it.route || '').toLowerCase();
+    var destLow = (it.destTc + ' ' + it.destEn).toLowerCase();
+    var stLow = (it.stopNameTc + ' ' + it.stopNameEn).toLowerCase();
+
+    if (rLow === nq) return { score: 1000, hitStop: '' };
+    if (rLow.indexOf(nq) === 0) return { score: 850, hitStop: '' };
+    if (rLow.indexOf(nq) !== -1 && /^[0-9a-z]+$/.test(nq)) return { score: 700, hitStop: '' };
+    if (destLow.indexOf(nq) !== -1) return { score: 600, hitStop: '' };
+    if (stLow.indexOf(nq) !== -1) return { score: 450, hitStop: '' };
+
+    for (var i = 0; i < it.down.length; i++) {
+      var pair = NAMES[it.down[i]];
+      if (!pair) continue;
+      if ((pair[0] + ' ' + pair[1]).toLowerCase().indexOf(nq) !== -1) {
+        return { score: 350 - Math.min(200, i * 2), hitStop: pair[0] };
+      }
+    }
+    return null;
+  }
+
+  function renderTabs(baseMatched){
+    var counts = { ALL: baseMatched.length, KMB:0, CTB:0, GMB:0, MTR:0 };
+    baseMatched.forEach(function(x){
+      var k = (x.it.op === 'PTI') ? 'MTR' : x.it.op;
+      if (counts[k] !== undefined) counts[k]++;
+    });
+    var defs = [
+      { id:'ALL', lbl:'全部' },
+      { id:'KMB', lbl:'🚌 九巴' },
+      { id:'CTB', lbl:'🚌 城巴' },
+      { id:'GMB', lbl:'🚐 專線小巴' },
+      { id:'MTR', lbl:'🚇 港鐵出口' }
+    ];
+    var html = '';
+    defs.forEach(function(d){
+      html += '<button type="button" class="op-tab' + (curOp === d.id ? ' active' : '') + '" onclick="setOp(\'' + d.id + '\')">' + d.lbl + '<span class="cnt">' + (counts[d.id] || 0) + '</span></button>';
+    });
+    document.getElementById('opTabs').innerHTML = html;
+  }
+
+  function renderList(){
+    var nq = normQ(curQuery);
+    var baseMatched = [];
+    ALL_ITEMS.forEach(function(it){
+      var m = matchItem(it, nq);
+      if (m) baseMatched.push({ it: it, score: m.score, hitStop: m.hitStop });
+    });
+
+    baseMatched.sort(function(a, b){
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.it.dist !== b.it.dist) return a.it.dist - b.it.dist;
+      return String(a.it.route).localeCompare(String(b.it.route), 'en', { numeric: true });
+    });
+
+    renderTabs(baseMatched);
+
+    curFiltered = baseMatched.filter(function(x){
+      if (curOp === 'ALL') return true;
+      if (curOp === 'MTR') return x.it.op === 'MTR' || x.it.op === 'PTI';
+      return x.it.op === curOp;
+    });
+
+    document.getElementById('resultSummary').textContent = nq
+      ? ('「' + curQuery.trim() + '」搵到 ' + curFiltered.length + ' 項結果')
+      : ('周邊步行約 6 分鐘內 · 共 ' + curFiltered.length + ' 項');
+    document.getElementById('listCountLbl').textContent = curFiltered.length + ' 項';
+
+    var listEl = document.getElementById('routeList');
+    if (!curFiltered.length) {
+      listEl.innerHTML = '<div class="empty-state">找不到符合「' + esc(curQuery) + '」嘅路線或車站。<br>可試下簡短地標（例如：旺角、機場、銅鑼灣）或切換至「全部」。</div>';
+      return;
+    }
+
+    var slice = curFiltered.slice(0, curLimit);
+    var html = '';
+    slice.forEach(function(row){
+      var it = row.it;
+      var active = curSelected && curSelected.uid === it.uid;
+      var isLong = String(it.route).length > 5;
+      var mins = estMins(it.dist);
+      html += '<button type="button" class="route-card' + (active ? ' active' : '') + '" onclick="selectItem(\'' + it.uid + '\', true)">';
+      html += '<div class="rt-badge op-' + it.op + '"><span class="rt-op">' + OP_LABEL[it.op] + '</span><span class="rt-num' + (isLong ? ' small-txt' : '') + '">' + esc(it.route) + '</span></div>';
+      html += '<div class="rt-body">';
+      html += '<div class="rt-dest">' + (it.isTransit ? '往 ' : '') + esc(it.destTc || '—') + '</div>';
+      if (row.hitStop) html += '<span class="rt-hit">途經：' + esc(row.hitStop) + '</span>';
+      html += '<div class="rt-stop"><span>🚏 ' + esc(it.stopNameTc) + '</span></div>';
+      html += '<div class="rt-meta"><span class="dist-pill">步行約 ' + mins + ' 分鐘（' + it.dist + 'm）</span>' + (it.note ? '<span style="font-size:10.5px;color:var(--ink3)">' + esc(it.note) + '</span>' : '') + '</div>';
+      html += '</div></button>';
+    });
+    if (curFiltered.length > curLimit) {
+      html += '<button type="button" class="more-btn" onclick="showMore()">顯示更多（尚餘 ' + (curFiltered.length - curLimit) + ' 項）</button>';
+    }
+    listEl.innerHTML = html;
+  }
+
+  window.onSearchInput = function(v){
+    curQuery = v;
+    curLimit = 60;
+    document.getElementById('searchClear').classList.toggle('show', !!v);
+    renderHotChips();
+    renderList();
+  };
+  window.setQuery = function(q){
+    curQuery = q;
+    curLimit = 60;
+    var inp = document.getElementById('searchInput');
+    inp.value = q;
+    document.getElementById('searchClear').classList.toggle('show', !!q);
+    renderHotChips();
+    renderList();
+    if (curFiltered.length) selectItem(curFiltered[0].it.uid, false);
+  };
+  window.setOp = function(op){
+    curOp = op;
+    curLimit = 60;
+    renderList();
+  };
+  window.showMore = function(){
+    curLimit += 60;
+    renderList();
+  };
+
+  function gmapsWalkUrl(it){
+    return 'https://www.google.com/maps/dir/?api=1&origin=' + ORIGIN.lat + ',' + ORIGIN.lon + '&destination=' + it.lat + ',' + it.lon + '&travelmode=walking';
+  }
+
+  function translateStep(step){
+    var m = step.maneuver || {};
+    var type = m.type || '';
+    var mod = m.modifier || '';
+    var name = (step.name || '').trim();
+    var dist = Math.round(step.distance || 0);
+    if (type === 'arrive') return '到達目的地（' + (curSelected ? curSelected.stopNameTc : '車站') + '）';
+    var dirMap = {
+      'left':'左轉', 'right':'右轉',
+      'slight left':'微左轉', 'slight right':'微右轉',
+      'sharp left':'急左轉', 'sharp right':'急右轉',
+      'uturn':'掉頭', 'straight':'直行'
+    };
+    var act = '';
+    if (type === 'depart') act = name ? ('由 The ANGLE 正門出發，沿「' + name + '」行') : '由 The ANGLE 正門出發，向前行';
+    else if (type === 'turn' || type === 'end of road' || type === 'fork' || type === 'continue') {
+      var dtxt = dirMap[mod] || '繼續前行';
+      act = name ? (dtxt + '，沿「' + name + '」行') : dtxt;
+    } else if (type === 'new name') {
+      act = name ? ('繼續直行入「' + name + '」') : '繼續直行';
+    } else {
+      act = (dirMap[mod] || '沿行人路前行') + (name ? ('（' + name + '）') : '');
+    }
+    return dist > 0 ? (act + '約 ' + dist + ' 米') : act;
+  }
+
+  function loadWalkingRoute(it){
+    routeLayer.clearLayers();
+    curWalkInfo = null;
+    var stopIcon = L.divIcon({
+      className: '',
+      html: '<div class="pin-stop op-' + it.op + '">' + OP_EMOJI[it.op] + ' ' + esc(it.route) + '</div>',
+      iconSize: [90, 24],
+      iconAnchor: [45, 12]
+    });
+    L.marker([it.lat, it.lon], { icon: stopIcon, zIndexOffset: 700 }).addTo(routeLayer);
+
+    var walkBox = document.getElementById('walkBox');
+    var distLbl = document.getElementById('walkDistLbl');
+    walkBox.innerHTML = '<div class="eta-note">正在計算由門口出發嘅步行路線…</div>';
+    distLbl.textContent = '計算中…';
+
+    var osrmUrl = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/' +
+      ORIGIN.lon + ',' + ORIGIN.lat + ';' + it.lon + ',' + it.lat +
+      '?overview=full&geometries=geojson&steps=true';
+
+    fetch(osrmUrl).then(function(r){ return r.json(); }).then(function(data){
+      if (!curSelected || curSelected.uid !== it.uid) return;
+      if (!data || data.code !== 'Ok' || !data.routes || !data.routes.length) throw new Error('no route');
+      var rt = data.routes[0];
+      var coords = rt.geometry.coordinates.map(function(c){ return [c[1], c[0]]; });
+      L.polyline(coords, { color: '#FFFFFF', weight: 9, opacity: 0.9 }).addTo(routeLayer);
+      L.polyline(coords, { color: '#EC1D24', weight: 5, opacity: 0.95 }).addTo(routeLayer);
+      map.fitBounds(L.latLngBounds(coords).extend([ORIGIN.lat, ORIGIN.lon]).extend([it.lat, it.lon]), { padding: [52, 52], maxZoom: 18 });
+
+      var distM = Math.round(rt.distance || it.dist);
+      var mins = Math.max(1, Math.round(distM / 75));
+      var stepsRaw = (rt.legs && rt.legs[0] && rt.legs[0].steps) ? rt.legs[0].steps : [];
+      var stepTexts = stepsRaw.map(translateStep).filter(Boolean);
+      curWalkInfo = { distM: distM, mins: mins, steps: stepTexts, fallback: false };
+
+      distLbl.textContent = distM + ' 米 · 約 ' + mins + ' 分鐘';
+      var html = '<div class="walk-summary"><span>總距離約 ' + distM + ' 米</span><span>步行約 ' + mins + ' 分鐘</span></div>';
+      html += '<ol class="walk-steps">' + stepTexts.map(function(t, i){
+        return '<li><span class="step-num">' + (i + 1) + '</span><span>' + esc(t) + '</span></li>';
+      }).join('') + '</ol>';
+      walkBox.innerHTML = html;
+    }).catch(function(){
+      if (!curSelected || curSelected.uid !== it.uid) return;
+      var line = L.polyline([[ORIGIN.lat, ORIGIN.lon], [it.lat, it.lon]], {
+        color: '#2563EB', weight: 4, dashArray: '8 8', opacity: 0.9
+      }).addTo(routeLayer);
+      map.fitBounds(line.getBounds(), { padding: [56, 56], maxZoom: 18 });
+      var distM = it.dist || haversineM(ORIGIN.lat, ORIGIN.lon, it.lat, it.lon);
+      var mins = estMins(distM);
+      curWalkInfo = { distM: distM, mins: mins, steps: ['直線距離約 ' + distM + ' 米，請配合 Google Maps 步行導航前往「' + it.stopNameTc + '」。'], fallback: true };
+      distLbl.textContent = '直線約 ' + distM + ' 米';
+      walkBox.innerHTML = '<div class="walk-summary"><span>直線約 ' + distM + ' 米</span><span>估算約 ' + mins + ' 分鐘</span></div><div class="eta-note">暫未能取得詳細轉彎路線，地圖已顯示虛線方向；可按上方「Google Maps 步行導航」獲取即時導航。</div>';
+    });
+  }
+
+  function formatEtaTime(iso){
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return { mins: null, hhmm: '' };
+    var mins = Math.round((d.getTime() - Date.now()) / 60000);
+    var hh = d.getHours() < 10 ? '0' + d.getHours() : '' + d.getHours();
+    var mm = d.getMinutes() < 10 ? '0' + d.getMinutes() : '' + d.getMinutes();
+    return { mins: mins, hhmm: hh + ':' + mm };
+  }
+
+  function renderEtas(etas, emptyMsg){
+    curEtas = etas || [];
+    var box = document.getElementById('etaBox');
+    if (!curEtas.length) {
+      box.innerHTML = '<div class="eta-note">' + esc(emptyMsg || '暫無未來班次資料（可能非服務時間或總站尚未發車）') + '</div>';
+      return;
+    }
+    var html = '<div class="eta-list">';
+    curEtas.slice(0, 3).forEach(function(e){
+      var lbl = e.mins === null ? '—' : (e.mins <= 0 ? '即將到達' : e.mins + ' 分鐘');
+      var soonCls = (e.mins !== null && e.mins <= 3) ? ' soon' : '';
+      html += '<div class="eta-row"><div><div class="eta-min' + soonCls + '">' + esc(lbl) + '</div>' + (e.rmk ? '<div class="eta-rmk">' + esc(e.rmk) + '</div>' : '') + '</div><div class="eta-time">' + (e.hhmm ? '預計 ' + esc(e.hhmm) : '') + '</div></div>';
+    });
+    html += '</div>';
+    box.innerHTML = html;
+  }
+
+  window.refreshEta = function(manual){
+    if (!curSelected) return;
+    var it = curSelected;
+    var box = document.getElementById('etaBox');
+    var btn = document.getElementById('etaRefreshBtn');
+    if (!it.isTransit) {
+      btn.style.display = 'none';
+      box.innerHTML = '<div class="eta-note">' + (it.op === 'MTR' ? '港鐵觀塘綫班次約 2–5 分鐘一班，請直接參考車站月台指示。' : '裕民坊公共運輸交匯處有多條巴士及專線小巴總站，可用上方搜尋欄搵個別路線。') + '</div>';
+      curEtas = [];
+      return;
+    }
+    btn.style.display = '';
+    if (manual || !curEtas.length) box.innerHTML = '<div class="eta-note">正在讀取官方實時到站時間…</div>';
+
+    var url = '';
+    if (it.op === 'KMB') {
+      url = 'https://data.etabus.gov.hk/v1/transport/kmb/eta/' + encodeURIComponent(it.stopId) + '/' + encodeURIComponent(it.route) + '/' + encodeURIComponent(it.serviceType);
+    } else if (it.op === 'CTB') {
+      url = 'https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/' + encodeURIComponent(it.stopId) + '/' + encodeURIComponent(it.route);
+    } else if (it.op === 'GMB') {
+      url = 'https://data.etagmb.gov.hk/eta/route-stop/' + encodeURIComponent(it.routeId) + '/' + encodeURIComponent(it.routeSeq) + '/' + encodeURIComponent(it.stopSeq);
+    }
+
+    fetch(url).then(function(r){ return r.json(); }).then(function(json){
+      if (!curSelected || curSelected.uid !== it.uid) return;
+      var out = [];
+      if (it.op === 'KMB' || it.op === 'CTB') {
+        var rows = (json && json.data) ? json.data : [];
+        rows.forEach(function(row){
+          if (row.dir && it.bound && row.dir !== it.bound) return;
+          if (!row.eta) return;
+          var t = formatEtaTime(row.eta);
+          if (t.mins !== null && t.mins < -1) return;
+          out.push({ mins: t.mins, hhmm: t.hhmm, rmk: (row.rmk_tc || '').trim() });
+        });
+      } else if (it.op === 'GMB') {
+        var rowsG = (json && json.data && json.data.eta) ? json.data.eta : [];
+        rowsG.forEach(function(row){
+          var t = row.timestamp ? formatEtaTime(row.timestamp) : { mins: row.diff, hhmm: '' };
+          out.push({ mins: t.mins, hhmm: t.hhmm, rmk: (row.remarks_tc || '').trim() });
+        });
+      }
+      renderEtas(out, '暫無未來班次（可能非服務時段或總站尚未開出）');
+      if (manual) showToast('✓ 已更新實時到站時間');
+    }).catch(function(){
+      if (!curSelected || curSelected.uid !== it.uid) return;
+      renderEtas([], '暫未能連接官方實時到站系統，請稍後再試。');
+    });
+  };
+
+  function renderDownStops(it){
+    var det = document.getElementById('downStopsDet');
+    if (!it.down || !it.down.length) {
+      det.style.display = 'none';
+      return;
+    }
+    var nq = normQ(curQuery);
+    det.style.display = '';
+    document.getElementById('downStopsTitle').textContent = '沿途下游停站（共 ' + it.down.length + ' 站 · 點擊展開核對）';
+    var html = '';
+    it.down.forEach(function(ni){
+      var pair = NAMES[ni];
+      if (!pair) return;
+      var hit = nq && (pair[0] + ' ' + pair[1]).toLowerCase().indexOf(nq) !== -1;
+      html += '<span class="sc-item' + (hit ? ' hit' : '') + '">' + esc(pair[0]) + '</span>';
+    });
+    document.getElementById('downStopsList').innerHTML = html;
+  }
+
+  window.selectItem = function(uid, scrollOnMobile){
+    var it = ALL_ITEMS.find(function(x){ return x.uid === uid; });
+    if (!it) return;
+    curSelected = it;
+    curEtas = [];
+
+    document.getElementById('mapTitle').innerHTML =
+      '<span class="sel-badge op-' + it.op + '">' + OP_EMOJI[it.op] + ' ' + OP_LABEL[it.op] + ' ' + esc(it.route) + '</span>' +
+      '<span class="sel-name">' + (it.isTransit ? '往 ' + esc(it.destTc) + ' · ' : '') + esc(it.stopNameTc) + '</span>';
+
+    document.getElementById('actionsRow').style.display = 'flex';
+    document.getElementById('gmapsBtn').href = gmapsWalkUrl(it);
+
+    renderList();
+    loadWalkingRoute(it);
+    refreshEta(false);
+    renderDownStops(it);
+
+    clearInterval(etaTimer);
+    if (it.isTransit) etaTimer = setInterval(function(){ refreshEta(false); }, 30000);
+
+    if (scrollOnMobile && window.innerWidth <= 960) {
+      document.getElementById('detailPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  window.openQrModal = function(){
+    if (!curSelected) return;
+    var url = gmapsWalkUrl(curSelected);
+    var box = document.getElementById('qrBox');
+    box.innerHTML = '';
+    if (window.QRCode) {
+      new QRCode(box, { text: url, width: 200, height: 200, colorDark: '#0F172A', colorLight: '#FFFFFF' });
+    } else {
+      box.innerHTML = '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">開啟步行連結</a>';
+    }
+    document.getElementById('qrCap').textContent = OP_LABEL[curSelected.op] + ' ' + curSelected.route + ' → ' + curSelected.stopNameTc;
+    document.getElementById('qrModal').classList.add('open');
+  };
+  window.closeQrModal = function(){
+    document.getElementById('qrModal').classList.remove('open');
+  };
+
+  window.copyGuideText = function(){
+    if (!curSelected) return;
+    var it = curSelected;
+    var lines = [
+      '【The ANGLE 乘車及步行指引】',
+      '• 路線：' + OP_LABEL[it.op] + ' ' + it.route + (it.isTransit ? '（往 ' + it.destTc + '）' : ''),
+      '• 上車站／地點：' + it.stopNameTc
+    ];
+    if (curEtas.length) {
+      lines.push('• 預計到站：' + curEtas.slice(0, 3).map(function(e){
+        return (e.mins <= 0 ? '即將到達' : e.mins + '分鐘') + (e.hhmm ? '(' + e.hhmm + ')' : '');
+      }).join('、'));
+    }
+    if (curWalkInfo) {
+      lines.push('• 步行距離：約 ' + curWalkInfo.distM + ' 米（約 ' + curWalkInfo.mins + ' 分鐘）');
+      if (curWalkInfo.steps && curWalkInfo.steps.length) {
+        lines.push('• 路線指引：');
+        curWalkInfo.steps.forEach(function(st, i){ lines.push('  ' + (i + 1) + '. ' + st); });
+      }
+    }
+    lines.push('• Google Maps 步行導航：' + gmapsWalkUrl(it));
+    var txt = lines.join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function(){ showToast('✓ 已複製文字指引，可直接貼落 WhatsApp'); }, function(){ fallbackCopy(txt); });
+    } else {
+      fallbackCopy(txt);
+    }
+  };
+  function fallbackCopy(txt){
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); showToast('✓ 已複製文字指引'); } catch (e) { showToast('請手動複製連結'); }
+    document.body.removeChild(ta);
+  }
+
+  renderHotChips();
+  renderList();
+  if (ALL_ITEMS.length) {
+    // 預設選中最近嘅一條路線（如「觀塘The ANGLE」站）
+    selectItem(ALL_ITEMS[0].uid, false);
+  }
+})();
+</script>
+</body>
+</html>
